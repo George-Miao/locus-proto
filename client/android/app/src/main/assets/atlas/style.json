@@ -1,0 +1,120 @@
+{
+  "version": 8,
+  "name": "Locus regional overview",
+  "glyphs": "asset://atlas/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "atlas": {"type": "vector", "url": "pmtiles://asset://atlas/earth.pmtiles"},
+    "corridor": {"type": "vector", "url": "pmtiles://asset://atlas/corridor.pmtiles"},
+    "visits": {"type": "geojson", "maxzoom": 18, "tolerance": 0, "data": {"type": "FeatureCollection", "features": []}},
+    "latest-fix": {"type": "geojson", "maxzoom": 18, "data": {"type": "FeatureCollection", "features": []}}
+  },
+  "layers": [
+    {"id": "water", "type": "background", "paint": {"background-color": "#47656f"}},
+    {
+      "id": "land", "type": "fill", "source": "atlas", "source-layer": "land",
+      "paint": {"fill-color": ["interpolate", ["linear"], ["zoom"], 5, "#5b6f64", 12, "#617069"], "fill-outline-color": "#52665e"}
+    },
+    {
+      "id": "rivers", "type": "line", "source": "atlas", "source-layer": "river",
+      "paint": {"line-color": "#496771", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 9, 1.2]}
+    },
+    {
+      "id": "highways", "type": "line", "source": "atlas", "source-layer": "road",
+      "layout": {"line-join": "round"},
+      "paint": {"line-color": "#4b5752", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.45, 10, 1.1]}
+    },
+    {
+      "id": "corridor-base", "type": "fill", "source": "corridor", "source-layer": "coverage",
+      "paint": {"fill-color": ["interpolate", ["linear"], ["zoom"], 5, "#5b6f64", 12, "#617069"], "fill-antialias": false}
+    },
+    {
+      "id": "corridor-water", "type": "fill", "source": "corridor", "source-layer": "hydro",
+      "paint": {"fill-color": "#47656f", "fill-antialias": false}
+    },
+    {
+      "id": "region-boundary", "type": "line", "source": "atlas", "source-layer": "boundary",
+      "paint": {"line-color": "#404e48", "line-width": 0.8, "line-dasharray": [3, 2]}
+    },
+    {
+      "id": "corridor-streets", "type": "line", "source": "corridor", "source-layer": "roads",
+      "filter": ["in", "kind", "street", "service"], "minzoom": 11,
+      "layout": {"line-cap": "round", "line-join": "round"},
+      "paint": {"line-color": "#53625a", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.55, 14, 1.5, 18, 4]}
+    },
+    {
+      "id": "corridor-ramps", "type": "line", "source": "corridor", "source-layer": "roads",
+      "filter": ["==", "kind", "ramp"], "minzoom": 10,
+      "layout": {"line-cap": "round", "line-join": "round"},
+      "paint": {"line-color": "#505d56", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.65, 14, 1.6, 18, 4]}
+    },
+    {
+      "id": "corridor-secondary", "type": "line", "source": "corridor", "source-layer": "roads",
+      "filter": ["==", "kind", "secondary"], "minzoom": 8,
+      "layout": {"line-cap": "round", "line-join": "round"},
+      "paint": {"line-color": "#4e5a54", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.65, 11, 1.2, 14, 2.4, 18, 6]}
+    },
+    {
+      "id": "corridor-primary", "type": "line", "source": "corridor", "source-layer": "roads",
+      "filter": ["==", "kind", "primary"],
+      "layout": {"line-cap": "round", "line-join": "round"},
+      "paint": {"line-color": "#48544e", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 1.7, 14, 3, 18, 7]}
+    },
+    {
+      "id": "city-point", "type": "circle", "source": "atlas", "source-layer": "city",
+      "paint": {"circle-color": "#26312d", "circle-radius": 1.5}
+    },
+    {
+      "id": "corridor-road-label", "type": "symbol", "source": "corridor", "source-layer": "roads",
+      "filter": ["has", "name"], "minzoom": 10,
+      "layout": {
+        "symbol-placement": "line", "symbol-spacing": 300,
+        "symbol-sort-key": ["match", ["get", "kind"], "primary", 1, "secondary", 2, 3],
+        "text-field": ["step", ["zoom"], ["match", ["get", "kind"], ["primary", "secondary"], ["get", "name"], ""], 13, ["get", "name"]],
+        "text-font": ["Noto Sans Regular"], "text-padding": 3,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10, 16, 12]
+      },
+      "paint": {"text-color": "#1b2420", "text-halo-color": "#607067", "text-halo-width": 0.7}
+    },
+    {
+      "id": "city-label", "type": "symbol", "source": "atlas", "source-layer": "city",
+      "layout": {
+        "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "symbol-sort-key": ["get", "rank"],
+        "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.4,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10, 8, 12, 13, 14], "text-padding": 3
+      },
+      "paint": {"text-color": "#131b17", "text-halo-color": "#607067", "text-halo-width": 0.8}
+    },
+    {
+      "id": "region-label", "type": "symbol", "source": "atlas", "source-layer": "region", "maxzoom": 9,
+      "layout": {
+        "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "symbol-sort-key": ["get", "rank"],
+        "text-transform": "uppercase", "text-letter-spacing": 0.09, "text-size": 11, "text-padding": 5
+      },
+      "paint": {"text-color": "#202923", "text-halo-color": "#607067", "text-halo-width": 0.7}
+    },
+    {
+      "id": "country-label", "type": "symbol", "source": "atlas", "source-layer": "country", "maxzoom": 7,
+      "layout": {
+        "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "symbol-sort-key": ["get", "rank"],
+        "text-transform": "uppercase", "text-letter-spacing": 0.1, "text-size": ["interpolate", ["linear"], ["zoom"], 0, 10, 5, 14],
+        "text-padding": 5
+      },
+      "paint": {"text-color": "#18231d", "text-halo-color": "#607067", "text-halo-width": 0.8}
+    },
+    {
+      "id": "fix-dots", "type": "circle", "source": "visits",
+      "paint": {
+        "circle-color": "#d3f9e2",
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 0.7, 8, 0.8, 14, 1.15, 19, 1.6]
+      }
+    },
+    {
+      "id": "latest-halo", "type": "circle", "source": "latest-fix",
+      "paint": {"circle-color": "#395d72", "circle-opacity": 0.7, "circle-radius": 9, "circle-blur": 0.34}
+    },
+    {
+      "id": "latest-dot", "type": "circle", "source": "latest-fix",
+      "paint": {"circle-color": "#366c91", "circle-radius": 6}
+    }
+  ]
+}

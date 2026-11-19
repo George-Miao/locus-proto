@@ -1,0 +1,60 @@
+Made with Natural Earth. https://www.naturalearthdata.com/
+
+The offline overview (earth.pmtiles) contains Natural Earth vector data,
+public domain, by Tom Patterson, Nathaniel Vaughn Kelso and contributors.
+https://www.naturalearthdata.com/about/terms-of-use/
+https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson
+
+The source files are ne_50m_admin_0_countries_lakes, ne_50m_admin_1_states_provinces,
+ne_50m_admin_1_states_provinces_lines, ne_50m_rivers_lake_centerlines,
+ne_10m_populated_places_simple and ne_10m_roads (all .geojson). Countries have
+lake cutouts. Regional boundaries, selected highways and labels are for overview
+use, not navigation. The app does not derive visited geometry from any of them.
+
+To rebuild, download these files from the release above. Run from client/android:
+  python3 map/build_atlas.py /path/to/geojson /tmp/earth.pmtiles
+The generator checks the upstream Git blob IDs, strips unused attributes, selects
+label anchors and ranked roads, and uses tippecanoe 2.79.0 to create zooms 0-6.
+
+The offline street corridor (corridor.pmtiles) uses 2024 TIGER/Line All Roads
+and Area Hydrography shapefiles. Source: U.S. Census Bureau, Geography Division.
+https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.2024.html
+https://www2.census.gov/geo/tiger/TIGER2024/ROADS/
+https://www2.census.gov/geo/tiger/TIGER2024/AREAWATER/
+The use constraints in each archive's *.shp.iso.xml state that the data are not
+copyrighted and may be used in products or publications with acknowledgement
+of the Bureau. TIGER/Line and Census TIGER are registered trademarks of the
+U.S. Census Bureau. This map is for context, not turn-by-turn navigation.
+
+The generator clips the 20 intersecting counties (including CT planning
+regions) to a band about 14 km wide from New York City via Stamford,
+Bridgeport, Hartford and Sturbridge to Boston. It retains TIGER FULLNAME and
+classifies roads by MTFCC. Tippecanoe simplifies geometry separately at each
+zoom: primary highways begin at z6, secondary at z8, ramps at z10, and local
+streets at z11. The app shows local street names from z13 and overzooms the z13
+data for closer views. Water polygons replace the overview shoreline inside
+the corridor. Outside that band the regional overview remains in use.
+
+Rebuild with Python 3.11+, pyshp 2.3.1, shapely 2.1.2, and tippecanoe 2.79.0
+on PATH. From client/android, in a shell with curl (maintainer only):
+  mkdir -p /tmp/locus-tiger
+  while read -r hash file; do
+    layer=${file##*_}; layer=$(printf %s "${layer%.zip}" | tr 'a-z' 'A-Z')
+    curl -fLsS "https://www2.census.gov/geo/tiger/TIGER2024/$layer/$file" \
+      -o "/tmp/locus-tiger/$file" || exit 1
+  done < map/corridor-2024.sha256
+  python3 -m venv /tmp/locus-map-venv
+  /tmp/locus-map-venv/bin/pip install pyshp==2.3.1 shapely==2.1.2
+  TIPPECANOE_MAX_THREADS=4 /tmp/locus-map-venv/bin/python map/build_corridor.py \
+    /tmp/locus-tiger /tmp/corridor.pmtiles
+The generator verifies the 40 archive hashes before processing. The mobile
+app reads the bundled result without downloading source files or road tiles.
+
+Offline labels use prebuilt Noto Sans Regular PBF glyph ranges from MapLibre:
+https://github.com/maplibre/demotiles/tree/601ae60796ceceda2cbd2ed3d2ea92d17a84be4b/font/Noto%20Sans%20Regular
+Files 0-255, 256-511, 512-767, 7680-7935 and 8192-8447 (.pbf) are unchanged.
+MapLibre's repository license is in licenses/maplibre-demotiles.txt. Its README
+credits the source fonts and glyph generator to https://github.com/openmaptiles/fonts.
+Noto Sans: Copyright 2012 Google Inc. All Rights Reserved. SIL Open Font License
+1.1, reproduced in licenses/noto-sans.txt from openmaptiles/fonts at
+https://github.com/openmaptiles/fonts/tree/d48c5fce2fc58b55c98d353558d807cac45e7262/noto-sans

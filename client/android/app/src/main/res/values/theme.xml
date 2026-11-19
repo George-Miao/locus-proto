@@ -1,0 +1,10 @@
+<resources>
+    <color name="locus_forest">#134534</color>
+    <style name="LocusTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F7F9F4</item>
+        <item name="android:windowSplashScreenBackground">#F7F9F4</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#22684F</item>
+    </style>
+</resources>

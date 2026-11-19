@@ -1,0 +1,9 @@
+# Case model sources
+
+The unchanged board files are by SparkFun Electronics, under its [hardware license](https://github.com/sparkfun/SparkFun_GNSS_Flex_Breakout/blob/main/LICENSE.md) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The [asset manifest](assets/sources.json) records the download URLs, revisions where available, and SHA-256 hashes. SparkFun does not endorse this enclosure.
+
+- **GNSS carrier and DAN Flex module:** The model uses SparkFun's fitted STEP files and KiCad outlines. The DAN board is 34 x 44 mm in the design files. The 8.48 mm vertical offset comes from mating faces in the STEP files, not a measured gap between PCBs. The surface-only SMA connectors were checked using their outer bounds.
+- **Thing Plus:** The PCB outline and holes come from SparkFun's EAGLE board. Component clearances use estimates and connector drawings, including the [USB-C shell](https://cdn.sparkfun.com/assets/8/4/b/7/9/A40-00119-C52-12.pdf) and [battery socket](https://cdn.sparkfun.com/assets/8/8/c/2/d/JST-Horizontal.pdf). There is no fitted STEP model. The 3 mm space for the underside SD socket is not a measured socket height.
+- **Battery:** The 75 x 55 mm outline and estimated 5 mm thickness were supplied for this prototype, not taken from a pack data sheet. The model does not account for swelling.
+
+For antenna dimensions and spacing, see the [DAN-F10N data sheet, p. 17](https://content.u-blox.com/sites/default/files/documents/DAN-F10N_DataSheet_UBXDOC-963802114-13074.pdf), [DAN integration manual, section 4.3](https://content.u-blox.com/sites/default/files/documents/DAN-F10N_IntegrationManual_UBXDOC-963802114-13252.pdf), and [NINA integration manual, section 3.3.3](https://raw.githubusercontent.com/sparkfun/SparkFun_Thing_Plus_NINA-B306/4046be3599e45afef76b2184f92c2ce70a39dc48/Documentation/NINA-B3_SIM_UBX-17056748.pdf). See the [case guide](README.md#fit-limits) before fitting hardware.

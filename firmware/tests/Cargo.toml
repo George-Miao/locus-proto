@@ -1,0 +1,13 @@
+[package]
+name = "locus-firmware-tests"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false }
+embassy-sync = "0.8.0"
+embedded-sdmmc = { version = "0.10", default-features = false }
+fatfs = { git = "https://github.com/rafalh/rust-fatfs", rev = "38b3a7950bf0e765e34286d1dfe76c519ee347e2", default-features = false, features = ["lfn"] }
+ublox = { version = "0.10.0", default-features = false, features = ["ubx_proto33"] }
+snafu = { version = "0.9.2", default-features = false, features = ["rust_1_81"] }

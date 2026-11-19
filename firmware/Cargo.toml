@@ -1,0 +1,46 @@
+[package]
+name = "locus-firmware"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "locus-firmware"
+path = "src/main.rs"
+test = false
+bench = false
+
+[features]
+default = []
+# Requires the reported LOCUS_FORMAT_CARD_BLOCKS and LOCUS_FORMAT_CARD_TOKEN.
+# A valid FAT volume is never formatted, including in this build.
+format-sd = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false }
+cortex-m = "0.7"
+cortex-m-rt = { version = "0.7", features = ["set-vtor"] }
+embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread", "executor-interrupt"] }
+embassy-embedded-hal = "0.6.0"
+embassy-futures = "0.1.2"
+embassy-nrf = { version = "0.11.0", features = ["nrf52840", "time", "time-driver-rtc1", "unstable-pac"] }
+embassy-sync = "0.8.0"
+embassy-time = "0.5.1"
+embassy-usb = { version = "0.6.0", default-features = false }
+embedded-hal = "1.0"
+embedded-hal-bus = "0.3"
+embedded-sdmmc = { version = "0.10", default-features = false }
+fatfs = { git = "https://github.com/rafalh/rust-fatfs", rev = "38b3a7950bf0e765e34286d1dfe76c519ee347e2", default-features = false, features = ["lfn"] }
+heapless = "0.8"
+nrf-mpsl = { version = "0.4.0", default-features = false, features = ["nrf52840", "critical-section-impl"] }
+nrf-sdc = { version = "0.4.0", default-features = false, features = ["nrf52840", "peripheral"] }
+panic-halt = "1"
+snafu = { version = "0.9.2", default-features = false, features = ["rust_1_81"] }
+static_cell = "2.1"
+trouble-host = { version = "0.8.0", default-features = false, features = ["peripheral", "gatt", "derive", "default-packet-pool", "security", "connection-event-queue-size-8"] }
+ublox = { version = "0.10.0", default-features = false, features = ["ubx_proto33"] }
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = true
+opt-level = "s"

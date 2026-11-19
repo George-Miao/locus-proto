@@ -1,0 +1,21 @@
+{
+  "servers": {
+    "rust-analyzer": {
+      "command": "rust-analyzer",
+      "rootMarkers": ["firmware/Cargo.toml"],
+      "initOptions": {
+        "linkedProjects": ["firmware/Cargo.toml"],
+        "cargo": {
+          "target": "thumbv7em-none-eabihf",
+          "allTargets": false
+        },
+        "check": {
+          "allTargets": false
+        },
+        "cfg": {
+          "setTest": false
+        }
+      }
+    }
+  }
+}

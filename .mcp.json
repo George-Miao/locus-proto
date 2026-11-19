@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "build123d": {
+      "type": "stdio",
+      "command": "nix",
+      "args": [
+        "develop",
+        "path:.",
+        "--no-write-lock-file",
+        "--command",
+        "uv",
+        "run",
+        "--locked",
+        "--project",
+        "model",
+        "build123d-mcp"
+      ],
+      "timeout": 180000
+    }
+  }
+}

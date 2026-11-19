@@ -1,0 +1,37 @@
+{
+  "gnss-carrier.step": {
+    "url": "https://docs.sparkfun.com/SparkFun_GNSS_Flex_System/SparkFun_GNSS_Flex_Breakout/assets/3d_model/cad_model.step",
+    "reference_revision": "c76c9c990afb30cb23ca36b32f2b550a8eb256d2",
+    "reference_repository": "https://github.com/sparkfun/SparkFun_GNSS_Flex_Breakout",
+    "retrieved": "2026-11-17",
+    "bytes": 18702397,
+    "sha256": "b3f030660b5d6e73814af58ff83e05c46b6de16bad3ae87a381168637029707d"
+  },
+  "dan-flex.step": {
+    "url": "https://docs.sparkfun.com/SparkFun_GNSS_Flex_System/SparkPNT_GNSS_Flex_Module_DAN-F10N/assets/3d_model/cad_model.step",
+    "reference_revision": "aea7919f1c6cdc5377260f126c0caddda1e57801",
+    "reference_repository": "https://github.com/sparkfun/SparkFun_GNSS_Flex_System",
+    "retrieved": "2026-11-17",
+    "bytes": 6959527,
+    "sha256": "fd1d07d153ef08ea6eb378b18200296b35636baa3bb732db064e300e18c77d31"
+  },
+  "gnss-carrier-kicad.zip": {
+    "url": "https://docs.sparkfun.com/SparkFun_GNSS_Flex_System/SparkFun_GNSS_Flex_Breakout/assets/board_files/kicad_files.zip",
+    "retrieved": "2026-11-17",
+    "bytes": 812385,
+    "sha256": "715ef0f268effefd8ea294eddf2f1f52cffc05e1c3afb333bec6d1da36b5c419"
+  },
+  "dan-flex-kicad.zip": {
+    "url": "https://docs.sparkfun.com/SparkFun_GNSS_Flex_System/SparkPNT_GNSS_Flex_Module_DAN-F10N/assets/board_files/kicad_files.zip",
+    "retrieved": "2026-11-17",
+    "bytes": 207556,
+    "sha256": "3216dae1ca7914bd4cb1e741752a5b56e1877cc5e912b7cdf7efaca3b69833df"
+  },
+  "thing-plus.brd": {
+    "url": "https://raw.githubusercontent.com/sparkfun/SparkFun_Thing_Plus_NINA-B306/4046be3599e45afef76b2184f92c2ce70a39dc48/Hardware/SparkFun_Thing_Plus_NINA-B306.brd",
+    "retrieved": "2026-11-17",
+    "bytes": 586059,
+    "sha256": "cdfbfa1845b810db672da0d75493b2223f59ce5bec054f05d429d1490320a6f4",
+    "git_blob_sha": "9a3f218dd40aa95ae4b34857efd16b7c29698872"
+  }
+}
