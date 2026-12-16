@@ -297,6 +297,54 @@ fn file(fs: &FileSystem<Disk<'_>>, name: &str, bytes: &[u8]) {
 }
 
 #[test]
+fn rotated_catalog_walks_both_runs_in_time_order_and_survives_removing_the_pivot() {
+    let image = Image::new();
+    let fs = image.mount();
+    let names: Vec<_> = (0..30).map(|s| name(&format!("20240229T0000{s:02}Z.UBX"))).collect();
+    for i in (19..30).chain(0..19) {
+        file(&fs, names[i].as_str(), &[0; 30][..i]);
+    }
+    let (mut catalog, newest) = Catalog::open(&fs).unwrap();
+    assert_eq!(newest.unwrap().0, names[29]);
+    image.read_bytes.set(0);
+    let mut after = None;
+    for (i, &expected) in names.iter().enumerate() {
+        let (found, entry) = catalog.next(after).unwrap().unwrap();
+        assert_eq!((found, entry.len()), (expected, i as u64));
+        assert_eq!(catalog.find(expected).unwrap().unwrap().len(), i as u64);
+        after = Some(found);
+    }
+    assert!(catalog.next(after).unwrap().is_none());
+    // Two independent walks, each bounded by two passes over three FAT slots per name.
+    assert!(image.read_bytes.get() <= 4 * (3 * names.len() + 1) * 32);
+
+    fs.root_dir().remove(names[19].as_str()).unwrap();
+    catalog.reset_cursors();
+    assert_eq!(catalog.next(Some(names[18])).unwrap().unwrap().0, names[20]);
+    assert!(catalog.find(names[19]).unwrap().is_none());
+    assert_eq!(catalog.find(names[20]).unwrap().unwrap().len(), 20);
+    assert_eq!(catalog.next(None).unwrap().unwrap().0, names[0]);
+    assert_eq!(catalog.find(names[1]).unwrap().unwrap().len(), 1);
+}
+
+#[test]
+fn multiple_descents_are_not_a_rotation_even_when_the_last_name_precedes_the_first() {
+    let image = Image::new();
+    let fs = image.mount();
+    let fourth = "20240229T001014Z.UBX";
+    for segment in [THIRD, SECOND, fourth, FIRST] {
+        file(&fs, segment, &[]);
+    }
+    let (mut catalog, _) = Catalog::open(&fs).unwrap();
+    let mut after = None;
+    for segment in [FIRST, SECOND, THIRD, fourth] {
+        let (found, _) = catalog.next(after).unwrap().unwrap();
+        assert_eq!(found, name(segment));
+        after = Some(found);
+    }
+}
+
+#[test]
 fn capacity_includes_old_files_and_the_whole_new_segment_before_its_first_commit() {
     let image = Image::with_size(8 * 1024 * 1024);
     {
