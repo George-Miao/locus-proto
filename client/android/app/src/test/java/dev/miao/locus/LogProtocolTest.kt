@@ -203,6 +203,15 @@ class LogProtocolTest {
         assertEquals(listOf("CATALOG\n", "LIST\n", "LIST $leap\n", "LIST $next\n", "CATALOG\n", "LIST $leap\n", "LIST $next\n"), link.commands)
     }
 
+    @Test fun refreshFindsANewRecordingAfterAnUnchangedPartialSegment() {
+        val tail = "CATALOG 17\nSEGMENT $leap 100\n"
+        val link = Link(("${tail}END\n${tail}END\n${tail}SEGMENT $next 0\nEND\n").toByteArray(), 1)
+        val first = link.protocol.inventory()
+        assertEquals(first, link.protocol.inventory())
+        assertEquals(listOf(Segment(leap, 100), Segment(next, 0)), link.protocol.inventory())
+        assertEquals(listOf(Segment(leap, 100)), first)
+    }
+
     @Test fun aDeleteOnTheOtherPortInvalidatesTheClosedPrefix() {
         val link = Link(("CATALOG 4294967295\nSEGMENT $leap 102400\nSEGMENT $next 100\nEND\n" +
             "CATALOG 0\nSEGMENT $next 200\nEND\n").toByteArray())
