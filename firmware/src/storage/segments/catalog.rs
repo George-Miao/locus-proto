@@ -36,30 +36,70 @@ impl Search {
     }
 }
 
+enum Order {
+    Sorted,
+    // Reusing deleted slots at the front puts the newest files before the oldest.
+    // The first name separates two increasing runs even if that file is later removed.
+    Rotated(SegmentName),
+    Unsorted,
+}
+
 struct Cursor<'a, I: ReadWriteSeek, T> {
     entries: core::iter::Fuse<Entries<'a, I, T>>,
     previous: Option<SegmentName>,
+    wrapped: bool,
 }
 
 impl<'a, I: ReadWriteSeek, T: TimeProvider> Cursor<'a, I, T> {
     fn new(fs: &'a FileSystem<I, T>) -> Self {
-        Self { entries: fs.root_dir().iter().fuse(), previous: None }
+        Self { entries: fs.root_dir().iter().fuse(), previous: None, wrapped: false }
+    }
+
+    fn advance(
+        &mut self,
+        fs: &'a FileSystem<I, T>,
+        order: &Order,
+    ) -> Result<Found<'a, I, T>, fatfs::Error<I::Error>> {
+        loop {
+            let Some(entry) = self.entries.next() else {
+                if self.wrapped || !matches!(order, Order::Rotated(_)) {
+                    return Ok(None);
+                }
+                self.entries = fs.root_dir().iter().fuse();
+                self.wrapped = true;
+                continue;
+            };
+            let entry = entry?;
+            let Some(name) = name(&entry) else { continue };
+            if let Order::Rotated(first) = order {
+                // Visit the older tail first, then only the newer prefix.
+                if !self.wrapped && name >= *first {
+                    continue;
+                }
+                if self.wrapped && name < *first {
+                    return Ok(None);
+                }
+            }
+            self.previous = Some(name);
+            return Ok(Some((name, entry)));
+        }
     }
 
     fn search(
         &mut self,
         fs: &'a FileSystem<I, T>,
-        sorted: bool,
+        order: &Order,
         query: Search,
     ) -> Result<Found<'a, I, T>, fatfs::Error<I::Error>> {
+        let sorted = !matches!(order, Order::Unsorted);
         if !sorted || self.previous.is_some_and(|last| !query.below(last)) {
             *self = Self::new(fs);
         }
+        if self.previous.is_none() && matches!(order, Order::Rotated(first) if query.below(*first)) {
+            self.wrapped = true;
+        }
         let mut best = None;
-        for entry in self.entries.by_ref() {
-            let entry = entry?;
-            let Some(name) = name(&entry) else { continue };
-            self.previous = Some(name);
+        while let Some((name, entry)) = self.advance(fs, order)? {
             if query.below(name) {
                 continue;
             }
@@ -80,11 +120,11 @@ impl<'a, I: ReadWriteSeek, T: TimeProvider> Cursor<'a, I, T> {
     }
 }
 
-// On the normal append-only root, listing and downloading in timestamp order each walk the
-// directory once. Foreign files/deletions can change FAT slot order; never assume it is sorted.
+// Sequential listing and downloading each walk an append-only root once, or a rotated
+// root at most twice. Arbitrary FAT slot order still requires a full search per request.
 pub(super) struct Catalog<'a, I: ReadWriteSeek, T> {
     fs: &'a FileSystem<I, T>,
-    sorted: bool,
+    order: Order,
     list: Cursor<'a, I, T>,
     read: Cursor<'a, I, T>,
 }
@@ -93,26 +133,36 @@ impl<'a, I: ReadWriteSeek, T: TimeProvider> Catalog<'a, I, T> {
     // A newly created file can reuse a deleted FAT slot. Reestablish directory order on
     // creation as well as on mount.
     pub(super) fn open(fs: &'a FileSystem<I, T>) -> Result<(Self, Found<'a, I, T>), fatfs::Error<I::Error>> {
-        let mut sorted = true;
+        let mut first = None;
+        let mut last = None;
+        let mut descents = 0u8;
         let mut latest = None;
         for entry in fs.root_dir().iter() {
             let entry = entry?;
             let Some(name) = name(&entry) else { continue };
+            first.get_or_insert(name);
+            if last >= Some(name) {
+                descents = descents.saturating_add(1);
+            }
+            last = Some(name);
             if latest.as_ref().is_none_or(|(old, _)| name > *old) {
                 latest = Some((name, entry));
-            } else {
-                sorted = false;
             }
         }
-        Ok((Self { fs, sorted, list: Cursor::new(fs), read: Cursor::new(fs) }, latest))
+        let order = match (descents, first, last) {
+            (0, ..) => Order::Sorted,
+            (1, Some(first), Some(last)) if last < first => Order::Rotated(first),
+            _ => Order::Unsorted,
+        };
+        Ok((Self { fs, order, list: Cursor::new(fs), read: Cursor::new(fs) }, latest))
     }
 
     pub(super) fn next(&mut self, after: Option<SegmentName>) -> Result<Found<'a, I, T>, fatfs::Error<I::Error>> {
-        self.list.search(self.fs, self.sorted, Search::After(after))
+        self.list.search(self.fs, &self.order, Search::After(after))
     }
 
     pub(super) fn find(&mut self, name: SegmentName) -> Result<Option<Entry<'a, I, T>>, fatfs::Error<I::Error>> {
-        Ok(self.read.search(self.fs, self.sorted, Search::Exact(name))?.map(|(_, entry)| entry))
+        Ok(self.read.search(self.fs, &self.order, Search::Exact(name))?.map(|(_, entry)| entry))
     }
 
     pub(super) fn deletion_target(
