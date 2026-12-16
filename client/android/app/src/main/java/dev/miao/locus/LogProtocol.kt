@@ -102,14 +102,18 @@ internal class LogProtocol(
 
     fun inventory(): List<Segment> {
         checkCatalog()
-        val last = listed.lastOrNull()
-        val keep = if (last != null && last.size < Segment.CAPACITY) listed.size - 1 else listed.size
-        val after = listed.getOrNull(keep - 1)?.name
-        var segment = next(after)
-        if (segment == null && keep == listed.size) return listed
-        if (keep < listed.size && segment?.name != last?.name) {
-            throw IOException("The segment list changed. Reconnect the board.")
+        val tail = listed.lastOrNull()?.takeIf { it.size < Segment.CAPACITY }
+        var keep = if (tail == null) listed.size else listed.size - 1
+        var segment = next(listed.getOrNull(keep - 1)?.name)
+        if (tail != null) {
+            if (segment?.name != tail.name) throw IOException("The segment list changed. Reconnect the board.")
+            if (segment == tail) {
+                // A new recording can follow a partial segment even if it never grew.
+                keep++
+                segment = next(tail.name)
+            }
         }
+        if (segment == null) return listed
         val current = buildList {
             addAll(listed.subList(0, keep))
             while (true) {
