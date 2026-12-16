@@ -1,6 +1,7 @@
 package dev.miao.locus
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrackFilterTest {
@@ -37,6 +38,30 @@ class TrackFilterTest {
 
         val departure = listOf(fix(10_200, 2020), fix(10_400, 2040))
         assertEquals(listOf(line(0), line(2020, 2040)), acceptedPaths(parked + departure))
+    }
+
+    @Test fun parkedDriftSplitsDepartureOnlyBeyondTenMeters() {
+        val start = fix(0, 0, speed = 0).copy(hAccMm = 5000)
+        fun departAfter(drift: Int) = acceptedPaths(listOf(start, fix(200, drift, speed = 0), fix(400, 918)))
+
+        // At the equator, 899 and 900 E7 units straddle 10 m.
+        assertEquals(listOf(line(0, 918)), departAfter(899))
+        assertEquals(listOf(line(0), line(918)), departAfter(900))
+    }
+
+    @Test fun stepsAcrossThePoleRespectTheTravelLimit() {
+        val start = fix(0, 0).copy(latE7 = 900_000_000 - 198)
+        val across = fix(200, 1_800_000_000).copy(latE7 = start.latE7)
+        fun anchorAfter(next: CoverageFix): CoverageFix? {
+            val filter = TrackFilter()
+            filter.accept(listOf(start, next))
+            return filter.state.anchor
+        }
+
+        // Opposite meridians: 395 and 396 E7 units via the pole straddle 4.4 m.
+        val nearer = across.copy(latE7 = across.latE7 + 1)
+        assertEquals(nearer, anchorAfter(nearer))
+        assertNull(anchorAfter(across))
     }
 
     @Test fun isolatedTeleportsDoNotAddADiskOrAReturnLeg() {
