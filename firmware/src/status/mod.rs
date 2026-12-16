@@ -94,6 +94,12 @@ struct Snapshot {
     verified: u32,
 }
 
+fn valid_position(fix: &Fix) -> bool {
+    fix.position_valid
+        && (-900_000_000..=900_000_000).contains(&fix.latitude_e7)
+        && (-1_800_000_000..=1_800_000_000).contains(&fix.longitude_e7)
+}
+
 impl Snapshot {
     const EMPTY: Self = Self {
         battery: None,
@@ -131,11 +137,7 @@ impl Snapshot {
         bytes[0] = 1;
         bytes[2..4].copy_from_slice(&age.to_le_bytes());
         let Some((_, fix)) = &self.pvt else { return bytes };
-        if age >= PVT_FRESH_DS
-            || !fix.position_valid
-            || !(-900_000_000..=900_000_000).contains(&fix.latitude_e7)
-            || !(-1_800_000_000..=1_800_000_000).contains(&fix.longitude_e7)
-        {
+        if age >= PVT_FRESH_DS || !valid_position(fix) {
             return bytes;
         }
         bytes[1] = 1;
@@ -164,7 +166,7 @@ impl Snapshot {
             && age < PVT_FRESH_DS
             && fix.kind <= 5
         {
-            bytes[6] = fix.kind | if fix.position_valid { 0x80 } else { 0 };
+            bytes[6] = fix.kind | if valid_position(fix) { 0x80 } else { 0 };
             bytes[7] = fix.satellites;
             bytes[8..12].copy_from_slice(&fix.accuracy_mm.to_le_bytes());
         }
@@ -279,7 +281,8 @@ mod tests {
             fix.latitude_e7 = lat;
             fix.longitude_e7 = lon;
             fix.altitude_msl_mm = 0;
-            let position = s.packets(1_000).1;
+            let (status, position) = s.packets(1_000);
+            assert_eq!(status[6], if flags == 0 { 3 } else { 0x83 });
             assert_eq!(&position[..4], &[1, flags, 0, 0]);
             if flags == 0 {
                 assert_eq!(&position[4..], &[0; 12]);
