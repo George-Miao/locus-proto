@@ -108,8 +108,11 @@ internal object CoverageGeometry {
             } else {
                 val tile = cell.parent(TILE_LEVEL)
                 val start = i++
-                // Normalized unions are in S2 order, so descendants of a tile are contiguous.
-                while (i < ids.size && tile.contains(S2CellId(ids[i]))) i++
+                // Normalized S2 IDs are unsigned and sorted. If the last ID is in this tile,
+                // the whole remaining range belongs to it. Otherwise it bounds the scan.
+                val end = tile.rangeMax().id().toULong()
+                if (ids.last().toULong() <= end) i = ids.size
+                else while (ids[i].toULong() <= end) i++
                 emit(tile.id(), if (start == 0 && i == ids.size) ids else ids.copyOfRange(start, i))
             }
         }

@@ -73,6 +73,19 @@ class CoverageGeometryTest {
         assertEquals(bounds, CoverageGeometry.union(tiles.values.toList()))
     }
 
+    @Test fun tilingIncludesBothRangeEndpointsAcrossTheSignBit() {
+        val negative = S2CellId.fromFace(4).childBegin(CoverageGeometry.TILE_LEVEL)
+        val positive = negative.prev()
+        val first = longArrayOf(positive.rangeMin().id(), positive.rangeMax().id())
+        val second = longArrayOf(negative.rangeMin().id(), negative.rangeMax().id())
+        val bounds = CellBounds(second, first + second)
+
+        val tiles = CoverageGeometry.byTile(bounds)
+        assertEquals(listOf(positive.id(), negative.id()), tiles.keys.toList())
+        assertEquals(CellBounds(longArrayOf(), first), tiles.getValue(positive.id()))
+        assertEquals(CellBounds(second, second), tiles.getValue(negative.id()))
+    }
+
     @Test fun cappedRefinementKeepsTheUnresolvedPartOfALongArc() {
         val end = Math.toDegrees(100_000.0 / 6_371_008.8)
         val bounds = CoverageGeometry.cover(listOf(listOf(TrackPoint(0.0, 0.0), TrackPoint(0.0, end))))
