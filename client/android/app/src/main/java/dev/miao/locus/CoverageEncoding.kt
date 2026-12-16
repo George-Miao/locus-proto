@@ -2,22 +2,24 @@ package dev.miao.locus
 
 import java.nio.ByteBuffer
 
-// Near each other on the Hilbert curve, normalized S2 IDs have small deltas and
-// many common low zero bits. Encode the bit patterns, not signed/decimal SQLite
-// numbers. All arithmetic on IDs is modulo 2^64, including across the sign bit.
+// Near each other on the Hilbert curve, normalized S2 IDs have small deltas.
+// All arithmetic on IDs is modulo 2^64, including across the sign bit.
 internal fun packCells(ids: LongArray, offset: Int = 0, limit: Int = ids.size): ByteArray {
     val count = minOf(ids.size - offset, limit)
     if (count <= 0) return byteArrayOf()
     val end = offset + count
-    var shared = 0L
-    for (i in offset until end) shared = shared or ids[i]
-    val shift = java.lang.Long.numberOfTrailingZeros(shared)
+    // The first ID is stored whole, so any common low bits cancel in every delta,
+    // even if they are nonzero. A singleton has no differing bits (64 trailing zeros).
+    val first = ids[offset]
+    var differing = 0L
+    for (i in offset + 1 until end) differing = differing or (first xor ids[i])
+    val shift = java.lang.Long.numberOfTrailingZeros(differing).coerceAtMost(63)
     var bytes = 13 // count, shift, first full ID
     for (i in offset + 1 until end) {
         val delta = (ids[i] - ids[i - 1]) ushr shift
         bytes += maxOf(1, (70 - java.lang.Long.numberOfLeadingZeros(delta)) / 7)
     }
-    val out = ByteBuffer.allocate(bytes).putInt(count).put(shift.toByte()).putLong(ids[offset])
+    val out = ByteBuffer.allocate(bytes).putInt(count).put(shift.toByte()).putLong(first)
     for (i in offset + 1 until end) {
         var delta = (ids[i] - ids[i - 1]) ushr shift
         while ((delta and -128L) != 0L) {
