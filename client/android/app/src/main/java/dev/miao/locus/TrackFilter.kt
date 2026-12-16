@@ -1,10 +1,8 @@
 package dev.miao.locus
 
 import kotlin.math.abs
-import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 internal fun acceptedPaths(frames: List<CoverageFix>): List<List<TrackPoint>> = TrackFilter().accept(frames)
 
@@ -54,7 +52,7 @@ internal class TrackFilter(initial: TrackFilterState = TrackFilterState()) {
             val start = origin ?: last
             val wasMoving = last.moving()
             val moving = fix.moving()
-            if (!wasMoving && moving && start !== last && distanceMeters(start, last) > RADIUS_MM / 1000.0) {
+            if (!wasMoving && moving && start !== last && !withinMeters(start, last, RADIUS_MM / 1000.0)) {
                 // Slow position drift while parked is not a route to the next departure.
                 anchor = fix
                 path = paths.startAt(fix)
@@ -123,17 +121,19 @@ private fun plausibleStep(from: CoverageFix, to: CoverageFix, dtMs: Long): Boole
     // and up to 8 m/s^2 acceleration during the interval, subject to the ground cap.
     val uncertainty = 2.0 * (from.hAccMm + to.hAccMm) / 1000.0
     val travel = minOf(MAX_SPEED_MM_S / 1000.0 * seconds, speed * seconds + 4 * seconds * seconds)
-    return distanceMeters(from, to) <= uncertainty + travel
+    return withinMeters(from, to, uncertainty + travel)
 }
 
 private const val RAD_PER_E7 = Math.PI / 1_800_000_000.0
 private const val EARTH_RADIUS_M = 6_371_008.8
 
-private fun distanceMeters(a: CoverageFix, b: CoverageFix): Double {
-    if (a.latE7 == b.latE7 && a.lonE7 == b.lonE7) return 0.0
+private fun withinMeters(a: CoverageFix, b: CoverageFix, maxMeters: Double): Boolean {
+    if (a.latE7 == b.latE7 && a.lonE7 == b.lonE7) return true
     // Cast before subtracting: dateline neighbors can be > Int.MAX_VALUE E7 units apart.
     val dy = sin((b.latE7.toDouble() - a.latE7) * RAD_PER_E7 * 0.5)
     val dx = sin((b.lonE7.toDouble() - a.lonE7) * RAD_PER_E7 * 0.5)
     val h = dy * dy + cos(a.latE7 * RAD_PER_E7) * cos(b.latE7 * RAD_PER_E7) * dx * dx
-    return 2 * EARTH_RADIUS_M * asin(sqrt(h.coerceIn(0.0, 1.0)))
+    // Haversine increases up to half a circumference, well beyond either limit.
+    val limit = sin(maxMeters / (2 * EARTH_RADIUS_M))
+    return h <= limit * limit
 }
