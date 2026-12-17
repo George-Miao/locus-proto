@@ -155,14 +155,23 @@ private fun StorageReadings(storage: RecorderState, committedRecords: Long, capa
             val context = LocalContext.current
             val used = Formatter.formatFileSize(context, capacity.usedBytes)
             val total = Formatter.formatFileSize(context, capacity.totalBytes)
+            val free = capacity.totalBytes - capacity.usedBytes
             val share = 100.0 * capacity.usedBytes / capacity.totalBytes
             val percent = when {
+                free == 0L -> "100%"
+                share > 99.9 -> ">99.9%"
                 share == 0.0 -> "0%"
                 share < 0.01 -> "<0.01%"
                 share < 1 -> String.format(Locale.ROOT, "%.2f%%", share)
                 else -> String.format(Locale.ROOT, "%.1f%%", share)
             }
-            Metric("Space used", "$used / $total ($percent)")
+            Metric("Space used", if (used == total) "$percent of $total" else "$used / $total ($percent)")
+            // Rounded sizes can look identical one sector below and exactly at the allocation size.
+            Metric("Space free", if (free <= Segment.CAPACITY) "$free bytes" else Formatter.formatFileSize(context, free))
+            // The current segment is already allocated. FAT may need extra space for a new directory entry.
+            if (free < Segment.CAPACITY) {
+                StatusLine(LocusSymbol.Warning, "Not enough space for a new segment", MaterialTheme.colorScheme.tertiary)
+            }
         }
     }
 }
