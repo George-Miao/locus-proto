@@ -162,6 +162,55 @@ class DeviceStatusPanelTest {
         }
     }
 
+    @Test fun usbDistinguishesAlmostFullFromFullWithoutChangingRecorderState() {
+        val total = 32L shl 30
+        val free = 8L shl 20
+        val recording = DeviceStatus(null, null, null, null, RecorderState.RECORDING, 851,
+            capacity = StorageCapacity(total - free, total))
+        var usb by mutableStateOf(LogScreenState(connection = Connection.LINKED, usbStatus = recording, usbStatusAt = 10_000))
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ActivityScenario.launch(MainActivity::class.java).use { scene ->
+            scene.onActivity { activity ->
+                activity.showPanel { DeviceStatusPanel(usb, false, null, 0, 0, 0, 0, null, 10_000) }
+            }
+            assertPanel(shows = listOf("Source: USB", "SD recorder\nRecording", ">99.9%",
+                "Space free: ${Formatter.formatFileSize(context, free)}"),
+                hides = listOf("100.0%", "100%", "Not enough space"))
+            scene.onActivity { usb = usb.copy(usbStatus = recording.copy(capacity = StorageCapacity(total, total))) }
+            assertPanel(shows = listOf("SD recorder\nRecording", "100%", "Space free: 0 bytes",
+                "Not enough space for a new segment"), hides = listOf(">99.9%"))
+            scene.onActivity { usb = usb.copy(usbStatus = recording.copy(storage = RecorderState.UNAVAILABLE, capacity = null)) }
+            assertPanel(shows = listOf("SD recorder\nUnavailable"),
+                hides = listOf("Space used:", "Space free:", "Not enough space"))
+        }
+    }
+
+    @Test fun bluetoothWarnsOnlyBelowOneSegmentWhileCapacityIsFresh() {
+        val total = 32L shl 30
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val usage = "Space used: >99.9% of ${Formatter.formatFileSize(context, total)}"
+        val recording = DeviceStatus(null, null, null, null, RecorderState.RECORDING, 851)
+        var bluetooth by mutableStateOf(recording.copy(capacity = StorageCapacity(total - 199 * 512, total)))
+        var capacityAt by mutableLongStateOf(10_000)
+        var now by mutableLongStateOf(14_999)
+        ActivityScenario.launch(MainActivity::class.java).use { scene ->
+            scene.onActivity { activity ->
+                activity.showPanel { DeviceStatusPanel(LogScreenState(), true, bluetooth, 14_999, 0, 0, capacityAt, null, now) }
+            }
+            assertPanel(shows = listOf("Source: Bluetooth", "SD recorder\nRecording", usage, "Space free: 101888 bytes",
+                "Not enough space for a new segment"), hides = listOf("100.0%", "100%"))
+            scene.onActivity { now = 15_000 }
+            assertPanel(shows = listOf("SD recorder\nRecording"),
+                hides = listOf("Space used:", "Space free:", "Not enough space"))
+            scene.onActivity {
+                bluetooth = recording.copy(capacity = StorageCapacity(total - 200 * 512, total))
+                capacityAt = now
+            }
+            assertPanel(shows = listOf(usage, "Space free: 102400 bytes"),
+                hides = listOf("Not enough space", "100.0%", "100%"))
+        }
+    }
+
     private fun quarterUsed(): String {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val used = Formatter.formatFileSize(context, 200_000_000)
