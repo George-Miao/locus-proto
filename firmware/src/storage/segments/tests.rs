@@ -198,7 +198,7 @@ fn first_valid_utc_preallocates_zeros_and_only_flush_publishes_bytes() {
     root.create_file("20240229t000001z.ubx").unwrap().write_all(b"untouched").unwrap();
     root.create_dir("20240229T000002Z.UBX").unwrap();
     let mut log = Segments::open(&fs).unwrap();
-    for (byte, bad) in [(11, 3), (11, 5), (11, 6), (7, 30), (10, 60)] {
+    for (byte, bad) in [(11, 3), (11, 5), (11, 6), (7, 30), (10, 61)] {
         let mut raw = payload(0);
         raw[byte] = bad;
         assert!(!log.append(&raw).unwrap());
@@ -226,6 +226,29 @@ fn first_valid_utc_preallocates_zeros_and_only_flush_publishes_bytes() {
     assert!(bytes[100..].iter().all(|b| *b == 0));
     assert_eq!(contents(&fs, "L0000001.UBX", 9).as_slice(), b"unchanged");
     assert_eq!(contents(&fs, "20240229t000001z.ubx", 9).as_slice(), b"untouched");
+}
+
+#[test]
+fn rotation_compares_normalized_seconds_and_keeps_the_raw_frame() {
+    let image = Image::new();
+    let fs = image.mount();
+    let mut log = Segments::open(&fs).unwrap();
+    for i in 0..1024 {
+        assert!(log.append(&payload(i)).unwrap());
+    }
+
+    let mut next = payload(1024);
+    next[7..11].copy_from_slice(&[28, 23, 59, 60]);
+    assert!(!log.append(&next).unwrap()); // Folds onto FIRST, not a later name.
+    next[16..20].copy_from_slice(&1_000_000_000i32.to_le_bytes());
+    assert!(log.append(&next).unwrap());
+    log.flush().unwrap();
+
+    let later = "20240229T000001Z.UBX";
+    segment(list(&mut log, Some(FIRST)), later, 100);
+    let mut expected = [0; FRAME_LEN];
+    encode_pvt(&next, &mut expected);
+    data(get(&mut log, later, 0, 100), &expected);
 }
 
 #[test]

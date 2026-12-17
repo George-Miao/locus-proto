@@ -1,6 +1,6 @@
 use core::fmt;
 
-use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use chrono::{Datelike, NaiveDate, TimeDelta, Timelike};
 use snafu::Snafu;
 use ublox::{
     UbxProtocol,
@@ -49,8 +49,19 @@ impl SegmentName {
         if !pvt.valid().contains(required) {
             return None;
         }
-        // The receiver's signed fraction can place the UTC instant in the previous second.
-        let utc = DateTime::<Utc>::try_from(&pvt).ok()?;
+        const NANOS_PER_SECOND: i32 = 1_000_000_000;
+        let year = i32::from(pvt.year());
+        let second = pvt.sec();
+        let nano = pvt.nanosec();
+        if year < 1980 || second > 60 || !(-NANOS_PER_SECOND..=NANOS_PER_SECOND).contains(&nano) {
+            return None;
+        }
+        let date = NaiveDate::from_ymd_opt(year, pvt.month().into(), pvt.day().into())?;
+        let minute = date.and_hms_opt(pvt.hour().into(), pvt.min().into(), 0)?;
+        // Like the Android reader, fold :60 onto the next minute. Floor the signed
+        // correction so even -1 ns places the filename in the previous second.
+        let seconds = i32::from(second) + nano.div_euclid(NANOS_PER_SECOND);
+        let utc = minute.checked_add_signed(TimeDelta::seconds(seconds.into()))?;
         if !(1980..=2099).contains(&utc.year()) {
             return None;
         }
@@ -425,20 +436,71 @@ mod tests {
         }
     }
 
+    fn pvt(year: u16, fields: [u8; 5], nano: i32) -> [u8; 92] {
+        let mut payload = [0; 92];
+        payload[4..6].copy_from_slice(&year.to_le_bytes());
+        payload[6..11].copy_from_slice(&fields);
+        payload[11] = 7;
+        payload[16..20].copy_from_slice(&nano.to_le_bytes());
+        payload
+    }
+
     #[test]
     fn filename_uses_resolved_receiver_time_even_without_a_position_fix() {
-        let mut payload = [0; 92];
-        payload[4..6].copy_from_slice(&2024u16.to_le_bytes());
-        payload[6..8].copy_from_slice(&[3, 1]);
-        payload[11] = 3;
-        assert_eq!(SegmentName::from_pvt(&payload), None);
-        payload[11] = 7;
-        payload[16..20].copy_from_slice(&(-1i32).to_le_bytes());
+        let mut payload = pvt(2024, [3, 1, 0, 0, 0], -1);
         assert_eq!(
             SegmentName::from_pvt(&payload).unwrap().as_str(),
             "20240229T235959Z.UBX"
         );
-        payload[8] = 24;
-        assert_eq!(SegmentName::from_pvt(&payload), None);
+        for valid in [3, 5, 6] {
+            payload[11] = valid;
+            assert_eq!(SegmentName::from_pvt(&payload), None);
+        }
+    }
+
+    #[test]
+    fn filename_folds_the_leap_second_before_applying_the_signed_fraction() {
+        // The F10 frame shared by the firmware decoder and Android resolves to 12:34:59.958.
+        let payload = pvt(2026, [11, 17, 12, 34, 60], -42_000_000);
+        assert_eq!(
+            SegmentName::from_pvt(&payload).unwrap().as_str(),
+            "20261117T123459Z.UBX"
+        );
+        let leap = pvt(2016, [12, 31, 23, 59, 60], 0);
+        assert_eq!(
+            SegmentName::from_pvt(&leap).unwrap().as_str(),
+            "20170101T000000Z.UBX"
+        );
+    }
+
+    #[test]
+    fn filename_floors_the_instant_including_both_fraction_endpoints() {
+        for (year, fields, nano, expected) in [
+            (1980, [1, 1, 0, 0, 0], 0, "19800101T000000Z.UBX"),
+            (2024, [3, 1, 0, 0, 0], -1_000_000_000, "20240229T235959Z.UBX"),
+            (2024, [2, 29, 23, 59, 59], 999_999_999, "20240229T235959Z.UBX"),
+            (2024, [2, 29, 23, 59, 59], 1_000_000_000, "20240301T000000Z.UBX"),
+            (2100, [1, 1, 0, 0, 0], -1, "20991231T235959Z.UBX"),
+        ] {
+            let name = SegmentName::from_pvt(&pvt(year, fields, nano)).unwrap();
+            assert_eq!(name.as_str(), expected);
+        }
+    }
+
+    #[test]
+    fn filename_rejects_invalid_fields_and_out_of_range_instants() {
+        for (year, fields, nano) in [
+            (2023, [2, 29, 23, 59, 60], 0),
+            (2024, [3, 1, 24, 0, 0], -1),
+            (2024, [3, 1, 0, 60, 0], 0),
+            (2024, [3, 1, 0, 0, 61], -1_000_000_000),
+            (2024, [3, 1, 0, 0, 0], -1_000_000_001),
+            (2024, [3, 1, 0, 0, 0], 1_000_000_001),
+            (1979, [12, 31, 23, 59, 59], 1_000_000_000),
+            (1980, [1, 1, 0, 0, 0], -1),
+            (2099, [12, 31, 23, 59, 60], 0),
+        ] {
+            assert_eq!(SegmentName::from_pvt(&pvt(year, fields, nano)), None);
+        }
     }
 }
